@@ -1,0 +1,12 @@
+{
+  "name": "fridge-manager",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "npx serve . -p 3000 --no-clipboard",
+    "test:checklist": "node scripts/test-checklist.mjs"
+  },
+  "devDependencies": {
+    "playwright": "^1.60.0"
+  }
+}

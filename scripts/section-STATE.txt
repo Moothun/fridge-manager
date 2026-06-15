@@ -1,0 +1,40 @@
+/* ================= STATE ================= */
+const LSKEY="fridgeManagerV1";
+let DB=load();
+function load(){try{const d=JSON.parse(localStorage.getItem(LSKEY));if(d&&d.inventory){if(!d.log)d.log=[];return d;}}catch(e){}return seed();}
+function save(){localStorage.setItem(LSKEY,JSON.stringify(DB));}
+function uid(){return Math.random().toString(36).slice(2,9);}
+
+function todayBase(){ // real today at midnight
+  const n=new Date();return new Date(n.getFullYear(),n.getMonth(),n.getDate());
+}
+function today(){const t=todayBase();t.setDate(t.getDate()+(DB.simOffset||0));return t;}
+function iso(d){return d.toISOString().slice(0,10);}
+function addDays(d,n){const x=new Date(d);x.setDate(x.getDate()+n);return x;}
+function parseISO(s){return s?new Date(s+"T00:00:00"):null;}
+
+function seed(){
+  const base=todayBase();
+  const mk=(name,store,offset,amount,src)=>{
+    const e=ING[name];const exp = e.untracked?null:iso(addDays(base,offset));
+    return {id:uid(),name,storage:store,addedISO:iso(base),expiryISO:exp,expirySource:src||"estimated",measureType:e.type,amount};
+  };
+  return {simOffset:0, log:[], filters:{vegetarian:false,allergens:[],equipment:["กระทะ","หม้อ","เตาอบ"]},
+    inventory:[
+      mk("ผักบุ้ง","fridge",1,{level:"full"}),
+      mk("ไก่","fridge",1,{level:"full"}),
+      mk("นม","fridge",2,{count:1}),
+      mk("ต้นหอม","fridge",2,{level:"full"}),
+      mk("หมูสับ","fridge",0,{level:"half"}),
+      mk("มะเขือเทศ","fridge",4,{level:"full"}),
+      mk("เต้าหู้","fridge",3,{count:2}),
+      mk("ไข่","fridge",20,{count:8}),
+      mk("กระเทียม","fridge",25,{level:"full"}),
+      mk("แครอท","fridge",18,{level:"full"}),
+      mk("ข้าว","pantry",300,{count:1}),
+      mk("เส้นสปาเก็ตตี้","pantry",300,{count:1}),
+      mk("น้ำมันหอย","fridge",0,{count:1}),
+      mk("ซอสมะเขือเทศ","fridge",0,{count:1}),
+    ]};
+}
+function resetSeed(){if(confirm("โหลดคลังตัวอย่างใหม่ (ลบของเดิม)?")){DB=seed();save();renderAll();go('inv');}}

@@ -1,0 +1,41 @@
+/* ================= COOK + DEDUCT (FEFO) ================= */
+let cookCtx=null;
+function openCook(id){
+  const r=RECIPES.find(x=>x.id===id);
+  // ingredients ที่อยู่ในคลัง (ไม่นับ staple) แต่ละชิ้น ใช้ล็อต FEFO
+  const items=r.ingredients.filter(i=>!STAPLES.has(i)&&lotsOf(i).length>0).map(i=>{
+    const lot=lotsOf(i)[0];
+    return {name:i,lotId:lot.id,measureType:lot.measureType,action:"keep"};
+  });
+  cookCtx={id,items};
+  let html=`<h3>ทำ "${r.name}" เสร็จแล้ว?</h3><div class="sub" style="margin-bottom:6px">ปรับของที่ใช้ไป (ค่าเริ่มต้น = เก็บไว้เท่าเดิม)</div>`;
+  items.forEach((it,idx)=>{
+    html+=`<div class="crow"><div class="nm">${it.name}</div>`;
+    if(it.measureType==="count"){
+      html+=`<label class="toggle"><input type="checkbox" onchange="cookSet(${idx},this.checked?'used':'keep')"> ใช้หมด (เอาออกจากคลัง)</label>`;
+    }else{
+      html+=`<div class="seg">${[["keep","เก็บเท่าเดิม"],["half","เหลือครึ่ง"],["low","เหลือน้อย"],["used","ใช้หมด"]]
+        .map(([v,l])=>`<button id="seg-${idx}-${v}" class="${v==='keep'?'on':''}" onclick="cookSeg(${idx},'${v}')">${l}</button>`).join("")}</div>`;
+    }
+    html+=`</div>`;
+  });
+  if(items.length===0)html+=`<div class="sub">เมนูนี้ใช้แต่เครื่องปรุงพื้นฐาน ไม่มีของในคลังให้ตัด</div>`;
+  html+=`<button class="btn btn-primary btn-block" style="margin-top:14px" onclick="confirmCook()">ยืนยัน</button>
+    <button class="btn btn-ghost btn-block" style="margin-top:8px" onclick="closeSheet()">ยกเลิก</button>`;
+  document.getElementById("sheet").innerHTML=html;
+  document.getElementById("sheet-bg").classList.add("open");
+}
+function cookSet(idx,v){cookCtx.items[idx].action=v;}
+function cookSeg(idx,v){cookCtx.items[idx].action=v;cookCtx.items.forEach((it,i)=>{if(i===idx)["keep","half","low","used"].forEach(o=>{const b=document.getElementById(`seg-${i}-${o}`);if(b)b.classList.toggle("on",o===v);});});}
+function confirmCook(){
+  cookCtx.items.forEach(it=>{
+    const idx=DB.inventory.findIndex(x=>x.id===it.lotId);if(idx<0)return;
+    if(it.action==="used"){logEvent(it.name,"eaten");DB.inventory.splice(idx,1);}
+    else if(it.action==="half")DB.inventory[idx].amount={level:"half"};
+    else if(it.action==="low")DB.inventory[idx].amount={level:"low"};
+    // keep = ไม่ทำอะไร
+  });
+  save();closeSheet();go('inv');
+}
+function closeSheet(){document.getElementById("sheet-bg").classList.remove("open");cookCtx=null;}
+document.getElementById("sheet-bg").addEventListener("click",e=>{if(e.target.id==="sheet-bg")closeSheet();});

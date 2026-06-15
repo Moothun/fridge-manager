@@ -1,0 +1,92 @@
+/* ================= ADD / INTAKE ================= */
+const BASKETS={
+  "🧺 ชุดทำกับข้าวไทย":["หมูสับ","กระเทียม","พริก","ไข่","ผักบุ้ง","น้ำมันหอย"],
+  "🥩 ชุดของสด":["ไก่","กุ้ง","ปลา","หอมใหญ่","มะเขือเทศ"],
+  "🥬 ชุดผักสด":["คะน้า","แครอท","เห็ด","กะหล่ำปลี","ต้นหอม"],
+  "🍝 ชุดอาหารฝรั่ง":["เส้นสปาเก็ตตี้","เบคอน","ชีส","เนย","ขนมปัง"],
+  "🍎 ชุดผลไม้":["กล้วย","ส้ม","แอปเปิล","องุ่น","สตรอว์เบอร์รี"],
+};
+let draft=[];let draftPhoto=null;let addMode="photo";
+function toggleAddMenu(){document.getElementById("add-menu").classList.toggle("open");}
+function closeAddMenu(){const m=document.getElementById("add-menu");if(m)m.classList.remove("open");}
+function startPhoto(){closeAddMenu();addMode="photo";draft=[];openCamera();}
+function startType(){closeAddMenu();addMode="type";draft=[];draftPhoto=null;go('add');}
+function openCamera(){document.getElementById("cam-input").click();}
+function onCapture(e){
+  const f=e.target.files&&e.target.files[0];
+  if(f){const r=new FileReader();r.onload=ev=>{draftPhoto=ev.target.result;addMode="photo";draft=[];go('add');};r.readAsDataURL(f);}
+  e.target.value="";
+}
+function renderAdd(){
+  const top=document.getElementById("add-top");
+  if(addMode==="type"){
+    top.innerHTML=`<div class="panel"><h2>⌨️ พิมพ์เพิ่มของ</h2>
+      <div class="sub" style="margin-bottom:8px">พิมพ์ชื่อของแล้วกด Enter (เพิ่มได้หลายอย่าง)</div>
+      <div class="addrow"><input id="type-input" type="text" placeholder="เช่น นม, มะม่วง, อกไก่" autocomplete="off"><button onclick="typeAdd()">เพิ่ม</button></div></div>`;
+    const ti=document.getElementById("type-input");
+    if(ti){ti.onkeydown=ev=>{if(ev.key==="Enter")typeAdd();};ti.focus();}
+    renderConfirm();
+  }else{
+    top.innerHTML=`<div class="panel"><h2>📷 รูปที่ถ่าย</h2><div id="photo-host"></div>
+      <div class="sub" style="margin:8px 0">จำลองการตรวจจับ — เลือกชุดที่ใกล้เคียงรูป (ของจริงจะใช้ AI vision)</div>
+      <div class="chips" id="basket-chips"></div></div>`;
+    document.getElementById("photo-host").innerHTML=draftPhoto?`<img class="photo-thumb" src="${draftPhoto}" alt="รูปที่ถ่าย">`
+      :`<div class="sub">ยังไม่มีรูป — เลือก 📷 ถ่ายรูป จากปุ่ม "เพิ่ม"</div>`;
+    document.getElementById("basket-chips").innerHTML=Object.keys(BASKETS).map(b=>`<span class="chip" onclick="pickBasket('${b}')">${b}</span>`).join("");
+    if(draft.length===0)document.getElementById("confirm-panel").innerHTML="";else renderConfirm();
+  }
+}
+function typeAdd(){
+  const el=document.getElementById("type-input");if(!el)return;
+  const v=canon(el.value);if(!v)return;
+  const e=ING[v]||{type:"weight"};
+  draft.push({name:v,storage:defaultStore(v),measureType:e.type,count:1,level:"full",hasLabel:false,labelDate:""});
+  el.value="";el.focus();renderConfirm();
+}
+function pickBasket(b){
+  draft=BASKETS[b].map(name=>{const e=ING[name];return {name,storage:defaultStore(name),measureType:e.type,count:1,level:"full",hasLabel:false,labelDate:""};});
+  renderConfirm();
+}
+function defaultStore(name){const e=ING[name];if(!e)return "fridge";if(e.cat==="dry")return "pantry";return "fridge";}
+function renderConfirm(){
+  const head=addMode==="type"?`📝 รายการที่จะเพิ่ม (${draft.length})`:`✅ ตรวจจับได้ ${draft.length} อย่าง — ยืนยัน/แก้ก่อนบันทึก`;
+  let html=`<div class="panel"><h2>${head}</h2>`;
+  if(draft.length===0&&addMode==="type")html+=`<div class="sub" style="padding:6px 0">ยังไม่มีของ — พิมพ์ชื่อด้านบนเพื่อเพิ่ม</div>`;
+  draft.forEach((d,idx)=>{
+    const e=ING[d.name]||{};
+    const estimate = (!d.hasLabel && !e.untracked)?`<span class="estimate">ประเมินหมดอายุ: ${estimateExpiry(d.name,d.storage)}</span>`:"";
+    const untrackedNote = e.untracked?`<span class="mini">ไม่ติดตามอายุ</span>`:"";
+    html+=`<div class="drow"><div class="top">
+      <input type="text" value="${d.name}" onchange="draftEdit(${idx},'name',this.value)">
+      <button class="rm" onclick="draftRemove(${idx})">✕</button></div>
+      <div class="opts">
+        <select onchange="draftEdit(${idx},'storage',this.value)">
+          ${["fridge","freezer","pantry"].map(s=>`<option value="${s}" ${d.storage===s?"selected":""}>${STORE_ICON[s]} ${STORE_LABEL[s]}</option>`).join("")}
+        </select>
+        ${d.measureType==="count"
+          ? `<input type="number" min="1" value="${d.count}" style="width:64px" onchange="draftEdit(${idx},'count',this.value)"> <span class="mini">ชิ้น</span>`
+          : `<select onchange="draftEdit(${idx},'level',this.value)">${[["full","เต็ม"],["half","ครึ่ง"],["low","เหลือน้อย"]].map(([v,l])=>`<option value="${v}" ${d.level===v?"selected":""}>${l}</option>`).join("")}</select>`}
+        ${e.untracked?"":`<label class="toggle"><input type="checkbox" ${d.hasLabel?"checked":""} onchange="draftEdit(${idx},'hasLabel',this.checked)"> มีฉลาก</label>`}
+        ${d.hasLabel?`<input type="date" value="${d.labelDate}" onchange="draftEdit(${idx},'labelDate',this.value)">`:estimate}
+        ${untrackedNote}
+      </div></div>`;
+  });
+  if(addMode!=="type")html+=`<div class="addrow"><input id="add-extra" type="text" placeholder="เพิ่มของที่ตรวจไม่เจอ เช่น เต้าหู้"><button onclick="draftAdd()">เพิ่ม</button></div>`;
+  html+=`<button class="btn btn-primary btn-block" style="margin-top:12px" ${draft.length===0?"disabled":""} onclick="commitDraft()">บันทึกเข้าคลัง (${draft.length})</button></div>`;
+  document.getElementById("confirm-panel").innerHTML=html;
+}
+function draftEdit(i,k,v){if(k==="name")v=canon(v);draft[i][k]=v;if(k==="name"){const e=ING[v];if(e){draft[i].measureType=e.type;draft[i].storage=defaultStore(v);}}renderConfirm();}
+function draftRemove(i){draft.splice(i,1);renderConfirm();}
+function draftAdd(){const v=canon(document.getElementById("add-extra").value);if(!v)return;const e=ING[v]||{type:"weight"};draft.push({name:v,storage:defaultStore(v),measureType:e.type,count:1,level:"full",hasLabel:false,labelDate:""});renderConfirm();}
+function commitDraft(){
+  draft.forEach(d=>{
+    const e=ING[d.name]||{type:"weight"};
+    let exp=null,src="estimated";
+    if(e.untracked)exp=null;
+    else if(d.hasLabel&&d.labelDate){exp=d.labelDate;src="label";}
+    else exp=estimateExpiry(d.name,d.storage);
+    DB.inventory.push({id:uid(),name:d.name,storage:d.storage,addedISO:iso(today()),expiryISO:exp,expirySource:src,
+      measureType:e.type,amount:e.type==="count"?{count:Number(d.count)||1}:{level:d.level}});
+  });
+  draft=[];draftPhoto=null;save();go('inv');
+}

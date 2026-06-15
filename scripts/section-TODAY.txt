@@ -1,0 +1,4 @@
+/* ================= TODAY control ================= */
+function renderToday(){const t=today();document.getElementById("today-label").textContent=t.toLocaleDateString("th-TH",{day:"numeric",month:"short"})+(DB.simOffset?` (+${DB.simOffset})`:"");}
+function simToday(){DB.simOffset=(DB.simOffset||0)+1;save();renderAll();}
+function resetToday(){DB.simOffset=0;save();renderAll();}

@@ -1,0 +1,3 @@
+/* ================= INIT ================= */
+function renderAll(){renderToday();renderInventory();}
+renderAll();go('inv');

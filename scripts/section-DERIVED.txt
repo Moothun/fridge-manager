@@ -1,0 +1,3 @@
+/* ============ derived tags ============ */
+function recipeAllergens(r){const s=new Set();r.ingredients.forEach(i=>{const e=ING[i];if(e&&e.allergen)s.add(e.allergen);});return [...s];}
+function recipeVegetarian(r){return !r.ingredients.some(i=>MEAT_SET.has(i));}

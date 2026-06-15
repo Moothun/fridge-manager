@@ -1,0 +1,19 @@
+/* ============ expiry / urgency ============ */
+function shelfDays(name,storage){const e=ING[name];if(!e)return null;if(storage==="freezer"&&e.freezer)return e.freezer;if(storage==="pantry"&&e.pantry)return e.pantry;if(e.fridge)return e.fridge;return e.freezer||e.pantry||null;}
+function estimateExpiry(name,storage){const d=shelfDays(name,storage);if(d==null)return null;return iso(addDays(today(),d));}
+function daysLeft(item){if(!item.expiryISO)return null;return Math.round((parseISO(item.expiryISO)-today())/86400000);}
+function urgency(item){const d=daysLeft(item);if(d==null)return "untracked";if(d<0)return "exp";if(d<=1)return "urgent";if(d<=3)return "soon";return "ok";}
+const URG_RANK={exp:0,urgent:1,soon:2,ok:3,untracked:4};
+
+function badgeFor(item){
+  const d=daysLeft(item);
+  if(d==null)return `<span class="badge b-ok">ไม่ติดตามอายุ</span>`;
+  if(d<0)return `<span class="badge b-exp">หมดอายุแล้ว ${-d} วัน</span>`;
+  if(d===0)return `<span class="badge b-urgent">หมดอายุวันนี้</span>`;
+  if(d<=1)return `<span class="badge b-urgent">เหลือ ${d} วัน</span>`;
+  if(d<=3)return `<span class="badge b-soon">เหลือ ${d} วัน</span>`;
+  return `<span class="badge b-ok">เหลือ ${d} วัน</span>`;
+}
+const STORE_ICON={fridge:"❄️",freezer:"🧊",pantry:"🗄️"};
+const STORE_LABEL={fridge:"ตู้เย็น",freezer:"ช่องแช่แข็ง",pantry:"นอกตู้"};
+function amountLabel(item){if(item.measureType==="count")return "×"+(item.amount.count??1);const m={full:"เต็ม",half:"ครึ่ง",low:"เหลือน้อย"};return m[item.amount.level]||"";}

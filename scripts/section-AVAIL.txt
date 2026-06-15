@@ -1,0 +1,4 @@
+/* ============ availability / near-expiry ============ */
+function availableNames(){const s=new Set(STAPLES);DB.inventory.forEach(i=>s.add(i.name));return s;}
+function nearExpiryNames(){const s=new Set();DB.inventory.forEach(i=>{const d=daysLeft(i);if(d!=null&&d<=3)s.add(i.name);});return s;}
+function lotsOf(name){return DB.inventory.filter(i=>i.name===name).sort((a,b)=>{const da=daysLeft(a),db_=daysLeft(b);return (da==null?1e9:da)-(db_==null?1e9:db_);});}

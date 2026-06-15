@@ -1,0 +1,29 @@
+/* ================= DETAIL ================= */
+function openDetail(id){
+  const have=availableNames();const near=nearExpiryNames();
+  const r=RECIPES.find(x=>x.id===id);
+  const missing=r.ingredients.filter(i=>!have.has(i));
+  const banner=missing.length===0?`<div class="alert" style="background:var(--brand-soft);color:var(--brand-dk)">✓ มีครบทุกอย่าง ทำได้เลย</div>`
+    :`<div class="alert warn">ขาด ${missing.length} อย่าง: ${missing.join(", ")} — ซื้อเพิ่มแล้วทำได้</div>`;
+  const ings=r.ingredients.map(i=>{
+    const ok=have.has(i),staple=STAPLES.has(i);
+    let note="";
+    if(!ok)note='<span class="mini" style="margin-left:auto;color:var(--warn)">ต้องซื้อ</span>';
+    else if(staple)note='<span class="mini" style="margin-left:auto">เครื่องปรุงพื้นฐาน</span>';
+    else if(near.has(i))note='<span class="mini" style="margin-left:auto;color:var(--warn)">⏰ ใกล้หมดอายุ</span>';
+    return `<li><span class="mk ${ok?"mk-have":"mk-need"}">${ok?"✓":"+"}</span>${i}${note}</li>`;
+  }).join("");
+  const tags=[`<span class="pill">${recipeVegetarian(r)?"🥗 มังสวิรัติ":"🍖 มีเนื้อ/ทะเล"}</span>`,
+    ...recipeAllergens(r).map(a=>`<span class="pill" style="background:var(--danger-soft);color:var(--danger)">แพ้: ${ALLERGEN_LABEL[a]}</span>`),
+    `<span class="pill">${r.equipment.join(" · ")||"ไม่ใช้ไฟ"}</span>`].join("");
+  document.getElementById("detail-host").innerHTML=`
+    <div style="font-size:42px">${r.emoji}</div><h2 style="font-size:21px">${r.name}</h2>
+    <div class="sub">${r.cuisine} · ${r.time}</div><div class="tagrow">${tags}</div>
+    ${banner}
+    <div class="sec"><h3>วัตถุดิบ</h3><ul class="ings">${ings}</ul></div>
+    <div class="sec"><h3>วิธีทำ</h3><ol class="steps">${r.steps.map(s=>`<li>${s}</li>`).join("")}</ol></div>
+    ${missing.length===0?`<button class="btn btn-primary btn-block" onclick="openCook('${r.id}')">🍳 ทำเมนูนี้ (ตัดของออกจากคลัง)</button>`
+      :`<div class="sub" style="text-align:center;margin-top:8px">มีของครบเมื่อไหร่ถึงจะทำเมนูนี้ได้</div>`}
+  `;
+  go('detail');
+}

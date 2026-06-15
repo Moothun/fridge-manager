@@ -1,0 +1,11 @@
+/* ================= NAV ================= */
+function go(name){
+  closeAddMenu();
+  document.querySelectorAll(".screen").forEach(s=>s.classList.remove("active"));
+  document.getElementById("s-"+name).classList.add("active");
+  ["inv","rec"].forEach(n=>{const b=document.getElementById("nav-"+n);if(b)b.classList.toggle("on",n===name);});
+  if(name==="inv")renderInventory();
+  if(name==="add")renderAdd();
+  if(name==="rec")renderRecipes();
+  window.scrollTo({top:0});
+}

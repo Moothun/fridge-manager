@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Fridge Manager — จัดการตู้เย็น + แนะนำเมนู</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3/dist/tabler-icons.min.css">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="wrap">
+  <header class="app">
+    <span class="logo"><i class="ti ti-fridge"></i></span>
+    <div style="flex:1"><h1>Fridge Manager</h1><div class="sub">จัดการของในตู้ + แนะนำเมนูใช้ก่อนเสีย</div></div>
+    <button class="hbtn" onclick="startVoice()" title="สั่งด้วยเสียง" aria-label="สั่งด้วยเสียง"><i class="ti ti-microphone"></i></button>
+    <button class="hbtn" onclick="aiSettings()" title="ตั้งค่า AI key" aria-label="ตั้งค่า"><i class="ti ti-settings"></i></button>
+  </header>
+  <div class="simbar">
+    <span class="sub">วันนี้ (จำลอง): <b id="today-label">—</b></span>
+    <button onclick="startDemo()" title="รีเซ็ตสู่สถานการณ์เดโม"><i class="ti ti-player-play"></i> เดโม</button>
+    <button onclick="simToday()">+1 วัน</button>
+    <button onclick="clearAll()" title="ล้างคลังเป็นว่างเปล่า"><i class="ti ti-trash"></i> ล้าง</button>
+  </div>
+  <div id="voice-status" class="sub" style="text-align:center;min-height:0;color:var(--brand-dk)"></div>
+
+  <!-- INVENTORY -->
+  <section id="s-inv" class="screen active">
+    <div id="alert-host"></div>
+    <div id="inv-host"></div>
+    <button class="btn btn-ghost btn-block" style="margin-top:14px" onclick="resetSeed()">โหลดคลังตัวอย่างใหม่</button>
+  </section>
+
+  <!-- ADD / INTAKE (ฟอร์มชิ้นเดียว) -->
+  <section id="s-add" class="screen">
+    <button class="back" onclick="go('inv')">← กลับ</button>
+    <div id="form-host"></div>
+  </section>
+
+  <!-- RECIPES -->
+  <section id="s-rec" class="screen">
+    <button class="back" onclick="go('inv')">← กลับ</button>
+    <div class="panel">
+      <h2><i class="ti ti-tools-kitchen-2"></i> แนะนำเมนูจากของในตู้</h2>
+      <div class="sub" style="margin-bottom:8px">ตัวกรอง (เลือกได้หลายอย่าง)</div>
+      <div style="margin-bottom:8px"><span class="mini">อาหาร: </span><span class="chips" id="f-diet" style="display:inline-flex"></span></div>
+      <div style="margin-bottom:8px"><span class="mini">แพ้: </span><span class="chips" id="f-alg" style="display:inline-flex"></span></div>
+      <div><span class="mini">อุปกรณ์: </span><span class="chips" id="f-eq" style="display:inline-flex"></span></div>
+    </div>
+    <div id="rec-host"></div>
+  </section>
+
+  <!-- DETAIL -->
+  <section id="s-detail" class="screen">
+    <button class="back" onclick="go('rec')">← กลับไปเมนู</button>
+    <div id="detail-host"></div>
+  </section>
+
+  <!-- SHOPPING LIST -->
+  <section id="s-shop" class="screen">
+    <div id="shop-host"></div>
+  </section>
+
+  <!-- STATS -->
+  <section id="s-stats" class="screen">
+    <div id="stats-host"></div>
+  </section>
+</div>
+
+<!-- label OCR capture -->
+<input id="label-input" type="file" accept="image/*" capture="environment" style="display:none" onchange="ocrCapture(event)">
+<input id="import-input" type="file" accept="application/json,.json" style="display:none" onchange="importFile(event)">
+<button class="fab" onclick="startAdd()" title="เพิ่มของ" aria-label="เพิ่มของ"><i class="ti ti-plus"></i></button>
+
+<!-- bottom nav (A: 4 แท็บ + ปุ่มกลมกลาง) -->
+<div class="nav"><div class="inner">
+  <button id="nav-inv" class="on" onclick="go('inv')"><span class="ic"><i class="ti ti-fridge"></i></span>คลัง<span id="nav-badge" class="nbadge-wrap" style="display:none"><span id="nb-soon" class="nbdot soon">0</span><span id="nb-exp" class="nbdot exp">0</span></span></button>
+  <button id="nav-shop" onclick="go('shop')"><span class="ic"><i class="ti ti-shopping-cart"></i></span>ลิสต์<span id="shop-badge" class="nbadge nb-shop" style="display:none">0</span></button>
+  <div class="nav-gap"></div>
+  <button id="nav-rec" onclick="go('rec')"><span class="ic"><i class="ti ti-tools-kitchen-2"></i></span>เมนู</button>
+  <button id="nav-stats" onclick="go('stats')"><span class="ic"><i class="ti ti-chart-bar"></i></span>สถิติ</button>
+</div></div>
+
+<!-- onboarding (ครั้งแรก) -->
+<div id="onboard" class="onboard" style="display:none">
+  <div class="onboard-box">
+    <div style="font-size:42px;color:var(--brand-dk)"><i class="ti ti-fridge"></i></div>
+    <h2 style="font-size:20px;margin:6px 0">Fridge Manager</h2>
+    <p class="sub">กันลืมของจนเน่า · ลดของเสีย · ประหยัดเงิน</p>
+    <ul class="onboard-list">
+      <li><i class="ti ti-camera"></i> ถ่าย/พิมพ์ของที่ซื้อเข้าตู้</li>
+      <li><i class="ti ti-clock"></i> เตือนของที่ใกล้หมดอายุ</li>
+      <li><i class="ti ti-tools-kitchen-2"></i> แนะนำเมนูให้ใช้ของก่อนเสีย</li>
+    </ul>
+    <button class="btn btn-primary btn-block" onclick="closeOnboard()">เริ่มเลย</button>
+  </div>
+</div>
+
+<!-- cook deduct sheet -->
+<div class="sheet-bg" id="sheet-bg"><div class="sheet" id="sheet"></div></div>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

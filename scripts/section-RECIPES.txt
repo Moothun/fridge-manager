@@ -1,0 +1,55 @@
+/* ================= RECIPES ================= */
+const ALL_ALG=["seafood","egg","dairy","gluten"];
+const ALL_EQ=["กระทะ","หม้อ","เตาอบ"];
+function renderFilters(){
+  const f=DB.filters;
+  document.getElementById("f-diet").innerHTML=`<span class="chip ${f.vegetarian?"on":""}" onclick="toggleVeg()">มังสวิรัติ</span>`;
+  document.getElementById("f-alg").innerHTML=ALL_ALG.map(a=>`<span class="chip alg ${f.allergens.includes(a)?"on":""}" onclick="toggleAlg('${a}')">${ALLERGEN_LABEL[a]}</span>`).join("");
+  document.getElementById("f-eq").innerHTML=ALL_EQ.map(e=>`<span class="chip ${f.equipment.includes(e)?"on":""}" onclick="toggleEq('${e}')">${e}</span>`).join("");
+}
+function toggleVeg(){DB.filters.vegetarian=!DB.filters.vegetarian;save();renderRecipes();}
+function toggleAlg(a){const A=DB.filters.allergens;const i=A.indexOf(a);i<0?A.push(a):A.splice(i,1);save();renderRecipes();}
+function toggleEq(e){const E=DB.filters.equipment;const i=E.indexOf(e);i<0?E.push(e):E.splice(i,1);save();renderRecipes();}
+
+function passFilters(r){
+  const f=DB.filters;
+  if(f.vegetarian&&!recipeVegetarian(r))return false;
+  if(f.allergens.length&&recipeAllergens(r).some(a=>f.allergens.includes(a)))return false;
+  if(r.equipment.length&&!r.equipment.every(e=>f.equipment.includes(e)))return false;
+  return true;
+}
+function analyze(){
+  const have=availableNames();const near=nearExpiryNames();const chosen=new Set([...have].filter(n=>!STAPLES.has(n)));
+  const ready=[],almost=[];
+  RECIPES.filter(passFilters).forEach(r=>{
+    const need=r.ingredients.filter(i=>!have.has(i));
+    const match=r.ingredients.filter(i=>chosen.has(i)).length;
+    const urg=r.ingredients.filter(i=>near.has(i)).length;
+    const rec={...r,missing:need,total:r.ingredients.length,match,urg};
+    if(need.length===0)ready.push(rec);
+    else if(match>0)almost.push(rec);
+  });
+  ready.sort((a,b)=>b.urg-a.urg||a.total-b.total);
+  almost.sort((a,b)=>b.urg-a.urg||a.missing.length-b.missing.length||b.match-a.match);
+  return {ready,almost:almost.slice(0,10)};
+}
+function renderRecipes(){
+  renderFilters();renderToday();
+  const {ready,almost}=analyze();
+  const host=document.getElementById("rec-host");
+  if(ready.length===0&&almost.length===0){
+    host.innerHTML=`<div class="empty">😅 ยังไม่มีเมนูที่ตรงเงื่อนไข<br>ลองล้างตัวกรอง หรือเพิ่มของในตู้</div>`;return;
+  }
+  let html="";
+  html+=`<div class="group-h"><span class="dot" style="background:var(--brand)"></span><h3>ทำได้เลย</h3><span class="n">${ready.length} เมนู</span></div>`;
+  html+=ready.length?`<div class="cards">${ready.map(card).join("")}</div>`:`<div class="empty">ยังไม่มีเมนูที่ครบทุกอย่าง</div>`;
+  html+=`<div class="group-h"><span class="dot" style="background:var(--warn)"></span><h3>ขาดอีกนิดเดียว</h3><span class="n">${almost.length} เมนู</span></div>`;
+  html+=almost.length?`<div class="cards">${almost.map(card).join("")}</div>`:`<div class="empty">ไม่มีเมนูในกลุ่มนี้</div>`;
+  host.innerHTML=html;
+}
+function card(r){
+  const tag=r.missing.length===0?`<span class="tagline tag-ok">✓ ครบทุกอย่าง</span>`:`<span class="tagline tag-miss">ขาด: ${r.missing.join(", ")}</span>`;
+  const urg=r.urg>0?`<span class="urg">⏰ ใช้ของใกล้เสีย</span>`:"";
+  return `<div class="card" onclick="openDetail('${r.id}')">${urg}<div class="emoji">${r.emoji}</div>
+    <h4>${r.name}</h4><div class="meta">${r.cuisine} · ${r.time} · ${r.equipment.join("/")||"ไม่ใช้ไฟ"}</div>${tag}</div>`;
+}
