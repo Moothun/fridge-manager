@@ -1,7 +1,7 @@
 import { STAPLES, ING } from "./data.js";
 import { DB, save, today, iso, parseISO, addDays } from "./state.js";
 import {
-  urgency, daysLeft, URG_RANK, badgeFor, STORE_ICON, STORE_LABEL, amountLabel, fmtBE, expMeta,
+  urgency, daysLeft, URG_RANK, badgeFor, STORE_ICON, STORE_LABEL, amountLabel, boughtLabel, fmtBE, expMeta,
 } from "./expiry.js";
 import { toast } from "./toast.js";
 
@@ -38,11 +38,16 @@ export function setSearch(v){
 }
 
 function lotRow(it){
-  const srcLabel=it.expiryISO==null?"ไม่ติดตามอายุ":it.expirySource==="user"?"กำหนดเอง":it.expirySource==="label"?"จากฉลาก":"ประเมิน";
+  const srcLabel=it.expiryISO==null?"ไม่ติดตามอายุ":it.expirySource==="user"?"วันที่คุณกำหนด":it.expirySource==="label"?"จากฉลาก":"วันโดยประมาณ";
   return `<div class="lot"><span class="store" title="${STORE_LABEL[it.storage]}">${STORE_ICON[it.storage]}</span>
-    <div class="info" onclick="openLotEdit('${it.id}')" style="cursor:pointer"><div class="t">${it.name} <span class="mini">${amountLabel(it)}</span> <span class="mini" style="color:var(--brand-dk)">แก้</span></div>
-    <div class="s">${STORE_LABEL[it.storage]} · ${srcLabel}</div></div>
-    ${badgeFor(it)}<div class="lotact"><button class="eat" onclick="removeLot('${it.id}','eaten')" title="กินแล้ว/ใช้แล้ว" aria-label="กินแล้ว"><i class="ti ti-check"></i></button><button onclick="removeLot('${it.id}','thrown')" title="ทิ้ง" aria-label="ทิ้ง"><i class="ti ti-trash"></i></button></div></div>`;
+    <div class="info" onclick="openLotEdit('${it.id}')" style="cursor:pointer">
+      <div class="t">${it.name} <span class="mini">${amountLabel(it)}</span></div>
+      <div class="s">${badgeFor(it)} <span class="src">${srcLabel}</span></div>
+    </div>
+    <div class="lotact">
+      <button class="eat" onclick="removeLot('${it.id}','eaten')" aria-label="กินแล้ว"><i class="ti ti-check"></i><span>กินแล้ว</span></button>
+      <button class="thr" onclick="removeLot('${it.id}','thrown')" aria-label="ทิ้ง"><i class="ti ti-trash"></i><span>ทิ้ง</span></button>
+    </div></div>`;
 }
 export function renderInventory(skipAnim){
   const all=[...DB.inventory].sort((a,b)=>URG_RANK[urgency(a)]-URG_RANK[urgency(b)]||(daysLeft(a)??1e9)-(daysLeft(b)??1e9));
@@ -52,7 +57,7 @@ export function renderInventory(skipAnim){
   let items=invTab==="all"?all:all.filter(i=>itemGroup(i)===invTab);
   if(q)items=items.filter(i=>i.name.includes(q));
   let html=tabBar+searchBox;
-  if(all.length===0)html+=`<div class="empty">ตู้เย็นว่าง — กดปุ่ม ＋ เพิ่ม ด้านล่างเพื่อเริ่ม</div>`;
+  if(all.length===0)html+=`<div class="empty">ตู้เย็นว่าง — กดปุ่ม พิมพ์ / กล้อง / พูด ด้านล่างเพื่อเพิ่มของ</div>`;
   else if(items.length===0)html+=`<div class="empty">${q?`ไม่พบ "${q}" ในคลัง`:"ไม่มีของในหมวดนี้"}</div>`;
   else if(invTab==="all"){
     // จัดกลุ่มตามหมวด (ของในหมวดเรียงตามความด่วนอยู่แล้วจาก all)
@@ -112,7 +117,7 @@ export function openLotEdit(id){
   const qtyCtrl=it.measureType==="count"
     ? `<input id="edit-count" type="number" min="0" value="${it.amount.count??1}">`
     : `<select id="edit-level">${[["full","เต็ม"],["half","ครึ่ง"],["low","เหลือน้อย"]].map(([v,l])=>`<option value="${v}" ${it.amount.level===v?"selected":""}>${l}</option>`).join("")}</select>`;
-  const bought=(it.amount&&it.amount.bought)?it.amount.bought:"—";
+  const bought=boughtLabel(it.amount)||"—";
   const boughtDate=it.addedISO?`${fmtBE(it.addedISO)} <span class="le-sub">· ${dayAgo(it.addedISO)}</span>`:"—";
   const em=expMeta(it.expiryISO||"");
   const expCtrl=e.untracked

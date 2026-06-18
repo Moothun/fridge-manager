@@ -1,0 +1,17 @@
+[
+  { "text": "เพิ่มนม", "action": "add", "item": "นม" },
+  { "text": "ซื้อหมูสับมา 1 กิโล", "action": "add", "item": "หมูสับ", "amount": 1 },
+  { "text": "ใส่ไข่เข้าตู้ 10 ฟอง", "action": "add", "item": "ไข่", "amount": 10 },
+  { "text": "ใช้ไข่ไป 2 ฟอง", "action": "deduct", "item": "ไข่", "amount": 2 },
+  { "text": "หมูหมดแล้ว", "action": "deduct", "item": "หมู" },
+  { "text": "เอาผักบุ้งออก", "action": "deduct", "item": "ผักบุ้ง" },
+  { "text": "ทิ้งมะเขือเทศ", "action": "deduct", "item": "มะเขือเทศ" },
+  { "text": "ตัดกุ้งไปครึ่งนึง", "action": "deduct", "item": "กุ้ง" },
+  { "text": "ใส่น้ำมันในลิสต์", "action": "shopping", "item": "น้ำมัน" },
+  { "text": "ต้องซื้อนมเพิ่ม", "action": "shopping", "item": "นม" },
+  { "text": "มีอะไรใกล้หมดอายุบ้าง", "action": "query", "item": "" },
+  { "text": "ยังมีไข่อยู่ไหม", "action": "query", "item": "ไข่" },
+  { "text": "เหลือหมูสับเท่าไหร่", "action": "query", "item": "หมูสับ" },
+  { "text": "นมเหลือครึ่งนึง", "action": "edit", "item": "นม", "level": "half" },
+  { "text": "หมูสับเหลือน้อยแล้ว", "action": "edit", "item": "หมูสับ", "level": "low" }
+]

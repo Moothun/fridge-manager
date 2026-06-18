@@ -40,11 +40,21 @@ export function badgeFor(item){
 }
 export const STORE_ICON={fridge:'<i class="ti ti-fridge"></i>',freezer:'<i class="ti ti-snowflake"></i>',pantry:'<i class="ti ti-building-warehouse"></i>'};
 export const STORE_LABEL={fridge:"ตู้เย็น",freezer:"ช่องแช่แข็ง",pantry:"นอกตู้"};
+// แสดงปริมาณที่ซื้อ — รองรับโครงสร้างใหม่ {qty,unit}, count+unit, และ string เดิม (backward compat)
+export function boughtLabel(a){
+  if(!a)return "";
+  const b=a.bought;
+  if(b&&typeof b==="object"&&b.qty!=null)return `${b.qty} ${b.unit||""}`.trim();
+  if(typeof b==="string")return b;
+  if(a.count!=null&&a.unit)return `${a.count} ${a.unit}`;
+  return "";
+}
 export function amountLabel(item){
   const a=item.amount||{};
-  if(item.measureType==="count")return "×"+(a.count??1);
-  if(a.level==="full")return a.bought||"เต็ม";
-  if(a.level==="half")return "เหลือ~ครึ่ง"+(a.bought?` (${a.bought})`:"");
+  if(item.measureType==="count")return a.unit?`${a.count??1} ${a.unit}`:("×"+(a.count??1));
+  const b=boughtLabel(a);
+  if(a.level==="full")return b||"เต็ม";
+  if(a.level==="half")return "เหลือ~ครึ่ง"+(b?` (${b})`:"");
   if(a.level==="low")return "เหลือน้อย";
-  return a.bought||"";
+  return b||"";
 }

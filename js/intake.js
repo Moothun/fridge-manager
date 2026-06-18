@@ -3,7 +3,9 @@ import { ING, canon, STAPLES } from "./data.js";
 import { DB, save, uid, today, iso } from "./state.js";
 import { estimateISO, getLearned, setLearned, expMeta, STORE_LABEL } from "./expiry.js";
 import { CATS, groupOf } from "./inventory.js";
-import { hasKey, visionJSON, chatJSON } from "./ai.js";
+import { hasKey, visionJSON, visionJSONMulti, chatJSON } from "./ai.js";
+import { OCR_SYSTEM, OCR_USER, OCR_BATCH_USER, VOICE_ADD_SYSTEM, voiceAddUser, SHELF_SYSTEM, shelfUser } from "./prompts.js";
+import { WEIGHT_UNITS, COUNT_UNITS, toGrams } from "./units.js";
 import { toast, aiBusy, aiDone } from "./toast.js";
 import { go } from "./app.js";
 
@@ -13,13 +15,22 @@ export function defaultStore(name){const e=ING[name];if(!e)return "fridge";if(e.
 const KNOWN=[...STAPLES,...Object.keys(ING)].sort((a,b)=>b.length-a.length);
 function resolveBase(n){ if(STAPLES.has(n)||ING[n])return n; const hit=KNOWN.find(k=>n.includes(k)); return hit||""; }
 
+// ทำความสะอาดข้อความเสียง → รายชื่อของ: ตัดคำสั่ง/ตัวเลข/หน่วย แล้วแยกหลายชื่อ
+export function cleanVoiceNames(text){
+  const t=String(text)
+    .replace(/เพิ่ม|ซื้อมา|ใส่ตู้|ใส่ลิสต์|หน่อย|ด้วย|อีก/g," ")                 // คำสั่ง/คำเสริม
+    .replace(/[0-9๐-๙]+([\/.][0-9๐-๙]+)?/g," ")                                  // ตัวเลข
+    .replace(/กิโลกรัม|กิโล|กรัม|กก\.?|ขีด|ฟอง|ชิ้น|ลูก|หัว|ต้น|มัด|กำ|ถุง|กล่อง|ขวด|กระป๋อง|ซอง|แพ็ก|อัน|ใบ|แผ่น/g," "); // หน่วย
+  return t.split(/\s+|,|และ|กับ/).map(s=>canon(s.trim())).filter(Boolean);
+}
+
 let draft = [];
-const UNITS=["กก.","ขีด","กรัม","กำ","หัว","ลูก","ต้น","มัด","ถุง"];
+const unitFor=(e)=>e.type==="count"?(e.unit||"ชิ้น"):"กก.";
 function mkRow(name){
   const n=canon(name);const base=resolveBase(n);const e=ING[base]||ING[n]||{type:"weight"};
   const category=base?groupOf(base):groupOf(n);const storage=defaultStore(base||n);const untracked=!!e.untracked;
   const expISO=untracked?"":estimateISO(base||n,storage,category);
-  return {name:n,base,category,storage,measureType:e.type,count:1,unit:"กก.",level:"full",untracked,expISO,expTouched:false};
+  return {name:n,base,category,storage,measureType:e.type,count:1,unit:unitFor(e),level:"full",untracked,expISO,expTouched:false};
 }
 export function startAdd(prefill){
   draft=[];
@@ -36,7 +47,7 @@ export function addName(){
 export function rowRemove(i){draft.splice(i,1);renderAdd();}
 export function rowSet(i,k,v){
   draft[i][k]=v;const r=draft[i];
-  if(k==="name"){const n=canon(v);r.name=n;const base=resolveBase(n);r.base=base;const e=ING[base]||ING[n]||{type:"weight"};r.measureType=e.type;r.storage=defaultStore(base||n);r.category=base?groupOf(base):groupOf(n);r.untracked=!!e.untracked;}
+  if(k==="name"){const n=canon(v);r.name=n;const base=resolveBase(n);r.base=base;const e=ING[base]||ING[n]||{type:"weight"};r.measureType=e.type;r.storage=defaultStore(base||n);r.category=base?groupOf(base):groupOf(n);r.untracked=!!e.untracked;r.unit=unitFor(e);}
   if(!r.expTouched)r.expISO=r.untracked?"":estimateISO(r.base||r.name,r.storage,r.category);
   renderAdd();
 }
@@ -46,10 +57,7 @@ export async function aiEstimateShelf(names){
   const uniq=[...new Set(names)].filter(Boolean);
   if(!uniq.length||!hasKey())return;
   try{
-    const out=await chatJSON(
-      "คุณคือผู้เชี่ยวชาญความปลอดภัยอาหาร ประเมินอายุการเก็บอาหารสด ตอบ JSON เท่านั้น",
-      `ของเหล่านี้: ${uniq.join(", ")}. คืน JSON array [{"name":ชื่อเดิม,"cat":หนึ่งใน[meat,seafood,veg,fruit,dairy,sauce,dry],"fridge":วันเก็บในตู้เย็น,"freezer":วันเก็บช่องแช่แข็งหรือ null,"pantry":วันเก็บนอกตู้หรือ null}] ตัวเลขเป็นจำนวนวันโดยประมาณ`,
-      "recipe");
+    const out=await chatJSON(SHELF_SYSTEM, shelfUser(uniq), "recipe");
     const arr=Array.isArray(out)?out:(out.items||[]);
     arr.forEach(o=>{if(o&&o.name)setLearned(canon(String(o.name)),{cat:o.cat,fridge:o.fridge,freezer:o.freezer,pantry:o.pantry});});
   }catch(e){}
@@ -74,9 +82,8 @@ export function renderAdd(){
       const e=ING[r.base]||ING[r.name]||{};
       const cats=CATS.map(([k,l])=>`<option value="${k}" ${r.category===k?"selected":""}>${l}</option>`).join("");
       const stores=["fridge","freezer","pantry"].map(s=>`<option value="${s}" ${r.storage===s?"selected":""}>${STORE_LABEL[s]}</option>`).join("");
-      const qty=r.measureType==="count"
-        ? `<input type="number" min="1" value="${r.count}" onchange="rowSet(${i},'count',this.value)">`
-        : `<div style="display:flex;gap:6px"><input type="number" min="1" value="${r.count}" style="width:64px" onchange="rowSet(${i},'count',this.value)"><select onchange="rowSet(${i},'unit',this.value)">${UNITS.map(u=>`<option ${r.unit===u?"selected":""}>${u}</option>`).join("")}</select></div>`;
+      const unitList=r.measureType==="count"?COUNT_UNITS:WEIGHT_UNITS;
+      const qty=`<div style="display:flex;gap:6px"><input type="number" min="1" value="${r.count}" style="width:64px" onchange="rowSet(${i},'count',this.value)"><select onchange="rowSet(${i},'unit',this.value)">${unitList.map(u=>`<option ${r.unit===u?"selected":""}>${u}</option>`).join("")}</select></div>`;
       let exp;
       if(r.untracked)exp=`<div class="le-ro">ไม่ติดตามอายุ</div>`;
       else{
@@ -116,8 +123,12 @@ export async function commitAll(){
   draft.forEach(r=>{
     const exp=r.untracked?null:(r.expISO||null);
     const src=r.untracked?null:(r.expTouched?"user":"estimated");
+    const qty=Number(r.count)||1;
+    let amount;
+    if(r.measureType==="count"){amount={count:qty,unit:r.unit};}
+    else{amount={level:"full",bought:{qty,unit:r.unit}};const g=toGrams(qty,r.unit);if(g!=null)amount.gramsBought=g;}
     DB.inventory.push({id:uid(),name:r.name,category:r.category,storage:r.storage,addedISO:iso(today()),expiryISO:exp,expirySource:src,
-      measureType:r.measureType,amount:r.measureType==="count"?{count:Number(r.count)||1}:{level:"full",bought:`${Number(r.count)||1} ${r.unit||""}`.trim()}});
+      measureType:r.measureType,amount});
   });
   draft=[];save();toast(`เพิ่ม ${n} อย่างเข้าคลัง ✓`);go("inv");
 }
@@ -127,17 +138,22 @@ export function startOcr(){
   if(!hasKey()){alert("ใส่ Gemini key (ปุ่ม ⚙️) เพื่อสแกนฉลาก หรือพิมพ์ชื่อเพิ่มได้เลย");return;}
   document.getElementById("label-input").click();
 }
+const readImg=(f)=>new Promise(r=>{const rd=new FileReader();rd.onload=ev=>r(ev.target.result);rd.readAsDataURL(f);});
+const addOcrItem=(o)=>{if(!o||!o.name)return false;const r=mkRow(o.name);if(o.exp&&/^\d{4}-\d{2}-\d{2}$/.test(o.exp)){r.expISO=o.exp;r.expTouched=true;}draft.push(r);return true;};
 export async function ocrCapture(e){
-  const f=e.target.files&&e.target.files[0]; e.target.value="";
-  if(!f)return;
-  const dataUrl=await new Promise(r=>{const rd=new FileReader();rd.onload=ev=>r(ev.target.result);rd.readAsDataURL(f);});
-  aiBusy("✨ กำลังอ่านฉลาก...");
+  const files=[...(e.target.files||[])]; e.target.value="";
+  if(!files.length)return;
+  const urls=await Promise.all(files.map(readImg));
+  aiBusy(files.length>1?`✨ กำลังอ่านฉลาก ${files.length} รูป...`:"✨ กำลังอ่านฉลาก...");
   try{
-    const out=await visionJSON(
-      "คุณคือผู้ช่วยอ่านฉลากอาหาร ตอบเป็น JSON เท่านั้น",
-      'อ่านสติ๊กเกอร์/ฉลากนี้ คืน {"name":ชื่อสินค้าไทยสั้นๆ,"exp":วันหมดอายุ YYYY-MM-DD}. ถ้าปีเป็น พ.ศ. ลบ 543. ถ้าไม่เจอ exp ให้ "".',
-      dataUrl);
-    if(out.name){const r=mkRow(out.name);if(out.exp&&/^\d{4}-\d{2}-\d{2}$/.test(out.exp)){r.expISO=out.exp;r.expTouched=true;}draft.push(r);renderAdd();}
+    let added=0;
+    if(urls.length===1){ if(addOcrItem(await visionJSON(OCR_SYSTEM,OCR_USER,urls[0])))added++; }
+    else{
+      const out=await visionJSONMulti(OCR_SYSTEM,OCR_BATCH_USER,urls);
+      const arr=Array.isArray(out)?out:(out.items||[]);
+      arr.forEach(o=>{if(addOcrItem(o))added++;});
+    }
+    if(added){renderAdd();if(files.length>1)toast(`อ่านได้ ${added} จาก ${files.length} รูป`);}
     else alert("อ่านชื่อจากฉลากไม่ได้ — พิมพ์เพิ่มเอง");
   }catch(err){ alert("สแกนฉลากไม่สำเร็จ ("+err.message+")"); }
   finally{ aiDone(); }
@@ -155,10 +171,12 @@ export function formVoice(){
     let names=[];
     try{
       if(hasKey()){
-        try{const out=await chatJSON("ดึงรายชื่อของที่จะเพิ่มเข้าตู้เย็นจากคำพูด ตอบ JSON array ของชื่อเท่านั้น",`คำพูด: "${text}". คืน ["ชื่อ1","ชื่อ2",...]`,"voice");
-          names=Array.isArray(out)?out:(out.items||[]);}catch(err){names=text.split(/\s+|,|และ/);}
-      } else names=text.split(/\s+|,|และ/);
-      names.map(n=>canon(String(n).trim())).filter(Boolean).forEach(n=>draft.push(mkRow(n)));
+        try{const out=await chatJSON(VOICE_ADD_SYSTEM,voiceAddUser(text),"voice");
+          names=Array.isArray(out)?out:(out.items||[]);}catch(err){names=[text];}
+      } else names=[text];
+      // ทำความสะอาด: ตัดคำสั่ง/ตัวเลข/หน่วยออก แล้วแยกหลายชื่อ (กัน "เพิ่มหมูสับ 1 กิโลกรัม" → 3 การ์ด)
+      const cleaned=[...new Set(names.flatMap(cleanVoiceNames))];
+      cleaned.forEach(n=>draft.push(mkRow(n)));
       renderAdd();
     } finally { aiDone(); }
   };

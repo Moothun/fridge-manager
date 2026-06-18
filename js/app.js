@@ -16,7 +16,7 @@ import {
 import {
   renderShopping, addManual, addToShopping, addMissingToShopping,
   toggleCart, incQty, removeShop, updateShopBadge,
-  openCartReview, reviewSet, reviewExp, confirmCart,
+  openCartReview, reviewSet, reviewExp, confirmCart, shopVoice,
 } from "./shopping.js";
 import { startVoice } from "./voice.js";
 import { getKey, setKey, hasKey } from "./ai.js";
@@ -78,7 +78,26 @@ export function go(name) {
   if (name === "rec") renderRecipes();
   if (name === "shop") renderShopping();
   if (name === "stats") renderStats();
+  renderActionBar(name);
   window.scrollTo({ top: 0 });
+}
+
+// แถบ action ตามแท็บ (contextual pill เหนือ nav)
+const ACTION_BARS = {
+  inv: `<button onclick="startAdd()"><i class="ti ti-pencil"></i> พิมพ์</button><button onclick="addByPhoto()"><i class="ti ti-camera"></i> กล้อง</button><button onclick="startVoice()"><i class="ti ti-microphone"></i> พูด</button>`,
+  shop: `<button onclick="focusShopInput()"><i class="ti ti-pencil"></i> พิมพ์</button><button onclick="shopVoice()"><i class="ti ti-microphone"></i> พูด</button>`,
+  rec: `<button onclick="generateRecipes()"><i class="ti ti-sparkles"></i> ให้ AI คิดเมนู</button>`,
+};
+export function renderActionBar(name) {
+  const host = document.getElementById("action-bar");
+  if (!host) return;
+  const inner = ACTION_BARS[name] || "";
+  host.innerHTML = inner ? `<div class="pill">${inner}</div>` : "";
+}
+export function addByPhoto() { startAdd(); startOcr(); }
+export function focusShopInput() {
+  const el = document.getElementById("shop-input");
+  if (el) { el.scrollIntoView({ block: "center" }); el.focus(); }
 }
 
 export function renderAll() {
@@ -102,7 +121,9 @@ function bindGlobals() {
     // recipes
     toggleVeg, toggleAlg, toggleEq, openDetail, openCook, cookSet, cookSeg, cookCnt, confirmCook, closeSheet, generateRecipes,
     // shopping
-    renderShopping, addManual, addToShopping, addMissingToShopping, toggleCart, incQty, removeShop, openCartReview, reviewSet, reviewExp, confirmCart,
+    renderShopping, addManual, addToShopping, addMissingToShopping, toggleCart, incQty, removeShop, openCartReview, reviewSet, reviewExp, confirmCart, shopVoice,
+    // action bar
+    addByPhoto, focusShopInput,
     // voice + settings
     startVoice, aiSettings, closeSettings, settingsKey, exportData, importData, importFile, closeOnboard,
   });
@@ -121,4 +142,5 @@ function init() {
   }
 }
 
-init();
+// รัน init เฉพาะในเบราว์เซอร์จริง (ข้ามตอน import เข้ามาทดสอบใน Node)
+if (typeof document !== "undefined" && document.getElementById("sheet-bg")) init();

@@ -6,7 +6,7 @@
   }
   *{box-sizing:border-box;margin:0;padding:0}
   body{font-family:"Segoe UI",-apple-system,"Helvetica Neue",Tahoma,sans-serif;background:var(--bg);color:var(--ink);line-height:1.5}
-  .wrap{max-width:780px;margin:0 auto;padding:14px 14px 90px}
+  .wrap{max-width:780px;margin:0 auto;padding:14px 14px 124px}
   header.app{display:flex;align-items:center;gap:10px;padding:12px 4px 4px}
   header.app .logo{font-size:24px}
   header.app h1{font-size:18px;font-weight:700}
@@ -44,16 +44,20 @@
   .lot .store{font-size:18px}
   .lot .info{flex:1;min-width:0}
   .lot .info .t{font-size:14px;font-weight:600}
-  .lot .info .s{font-size:12px;color:var(--muted)}
+  .lot .info .s{font-size:12px;color:var(--muted);display:flex;align-items:center;gap:6px;margin-top:3px;flex-wrap:wrap}
+  .lot .info .s .src{color:var(--muted)}
   .badge{font-size:11.5px;font-weight:700;padding:3px 9px;border-radius:999px;white-space:nowrap}
   .b-ok{background:var(--brand-soft);color:var(--brand-dk)}
   .b-soon{background:var(--warn-soft);color:var(--warn)}
   .b-urgent{background:#fae6d3;color:#a85d12}
   .b-exp{background:var(--danger-soft);color:var(--danger)}
   .lot .del{border:none;background:none;color:var(--muted);cursor:pointer;font-size:16px;padding:2px 4px}
-  .lotact{display:flex;gap:4px;flex-shrink:0}
-  .lotact button{border:1px solid var(--line);background:#fff;border-radius:8px;padding:5px 8px;cursor:pointer;font-size:13px;line-height:1}
-  .lotact .eat{color:var(--brand-dk);font-weight:700}
+  .lotact{display:flex;gap:8px;flex-shrink:0}
+  .lotact button{display:flex;flex-direction:column;align-items:center;gap:2px;border:1px solid var(--line);background:#fff;border-radius:10px;padding:6px 8px;min-width:50px;cursor:pointer;font-family:inherit;line-height:1.1}
+  .lotact button i{font-size:18px}
+  .lotact button span{font-size:10px}
+  .lotact .eat{color:var(--brand-dk);border-color:var(--brand-soft)}
+  .lotact .thr{color:var(--danger);border-color:var(--danger-soft)}
   /* stats card */
   .stats{display:flex;gap:8px;margin-top:12px}
   .stat{flex:1;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 6px;text-align:center;font-size:11px;color:var(--muted);box-shadow:var(--shadow)}
@@ -143,6 +147,13 @@
   .nav-gap{flex:0 0 56px}
 
   /* bottom nav */
+  /* action bar ตามแท็บ (ลอยเหนือ nav) */
+  .actionbar{position:fixed;left:0;right:0;bottom:62px;z-index:31;display:flex;justify-content:center;pointer-events:none}
+  .actionbar .pill{display:flex;background:var(--brand);border-radius:999px;overflow:hidden;box-shadow:0 4px 14px rgba(0,0,0,.18);pointer-events:auto}
+  .actionbar .pill button{display:flex;align-items:center;gap:6px;border:none;background:transparent;color:#fff;font-family:inherit;font-size:14px;font-weight:600;padding:11px 16px;cursor:pointer;line-height:1}
+  .actionbar .pill button i{font-size:17px}
+  .actionbar .pill button+button{border-left:1px solid rgba(255,255,255,.35)}
+  .actionbar .pill button:active{background:var(--brand-dk)}
   .nav{position:fixed;left:0;right:0;bottom:0;background:rgba(255,255,255,.95);backdrop-filter:blur(8px);border-top:1px solid var(--line);z-index:30}
   .nav .inner{max-width:780px;margin:0 auto;display:flex}
   .nav button{flex:1;border:none;background:none;padding:9px 0 11px;cursor:pointer;font-family:inherit;color:var(--muted);font-size:11px;display:flex;flex-direction:column;align-items:center;gap:2px;position:relative}

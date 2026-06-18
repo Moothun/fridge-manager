@@ -16,6 +16,7 @@ function baseName(s){
 import { DB, save, renderToday } from "./state.js";
 import { availableNames, nearExpiryNames, lotsOf, logEvent } from "./inventory.js";
 import { hasKey, chatJSON } from "./ai.js";
+import { RECIPE_SYSTEM, recipeUser } from "./prompts.js";
 import { go } from "./app.js";
 
 let genRecipes = []; // เมนูที่ AI สร้าง (M3) — เก็บไว้ให้ openDetail หาเจอ
@@ -95,9 +96,7 @@ export async function generateRecipes(){
   const host=document.getElementById("rec-host");
   host.innerHTML=`<div class="ai-load"><div class="shim"></div><div class="shim"></div><div class="shim short"></div><div class="ai-load-txt"><i class="ti ti-sparkles"></i> กำลังให้ AI คิดเมนูจากของใกล้เสีย...</div></div>`;
   try{
-    const out=await chatJSON(
-      "คุณคือเชฟไทย คิดเมนูจากของในตู้เย็นโดยเน้นใช้ของที่ใกล้หมดอายุก่อน ตอบ JSON array เท่านั้น",
-      `ของใกล้หมดอายุ(ใช้ก่อน): [${near.join(",")}]. ของอื่นในตู้: [${have.join(",")}]. มีเครื่องปรุงพื้นฐานครบ. เงื่อนไข: ${cons.join(" / ")}. คืน array 3-4 เมนู แต่ละอัน {"name":..,"emoji":..,"time":"x นาที","cuisine":..,"ingredients":[ชื่อวัตถุดิบล้วนๆ ไม่ใส่จำนวน/หน่วย],"steps":[ใส่จำนวนในขั้นตอนได้],"equipment":["กระทะ"|"หม้อ"|"เตาอบ"]}`);
+    const out=await chatJSON(RECIPE_SYSTEM, recipeUser(near, have, cons));
     const arr=Array.isArray(out)?out:(out.recipes||[]);
     genRecipes=arr.map((r,i)=>({id:"gen-"+i,emoji:r.emoji||"🍽️",time:r.time||"",cuisine:r.cuisine||"AI",equipment:r.equipment||[],steps:r.steps||[],
       ingredients:[...new Set((r.ingredients||[]).map(baseName).filter(Boolean))],name:r.name||("เมนู "+(i+1))}));

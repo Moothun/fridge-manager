@@ -11,7 +11,7 @@ export function todayBase(){ // real today at midnight
   const n=new Date();return new Date(n.getFullYear(),n.getMonth(),n.getDate());
 }
 export function today(){const t=todayBase();t.setDate(t.getDate()+(DB.simOffset||0));return t;}
-export function iso(d){return d.toISOString().slice(0,10);}
+export function iso(d){const p=n=>String(n).padStart(2,"0");return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}`;}
 export function addDays(d,n){const x=new Date(d);x.setDate(x.getDate()+n);return x;}
 export function parseISO(s){return s?new Date(s+"T00:00:00"):null;}
 

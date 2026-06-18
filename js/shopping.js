@@ -4,9 +4,10 @@ import { DB, save, uid, today, iso } from "./state.js";
 import { estimateISO, getLearned, expMeta, STORE_LABEL } from "./expiry.js";
 import { availableNames, groupOf, CATS } from "./inventory.js";
 import { genRecipeById } from "./recommender.js";
-import { defaultStore, aiEstimateShelf } from "./intake.js";
+import { defaultStore, aiEstimateShelf, cleanVoiceNames } from "./intake.js";
 import { toast, aiBusy, aiDone } from "./toast.js";
-import { hasKey } from "./ai.js";
+import { hasKey, chatJSON } from "./ai.js";
+import { VOICE_ADD_SYSTEM, voiceAddUser } from "./prompts.js";
 import { go } from "./app.js";
 
 // ---------- data ops ----------
@@ -38,6 +39,32 @@ export function addMissingToShopping(recipeId) {
 export function toggleCart(id) { const s = DB.shopping.find((x) => x.id === id); if (s) s.inCart = !s.inCart; save(); renderShopping(); }
 export function incQty(id, d) { const s = DB.shopping.find((x) => x.id === id); if (s) { s.qty = Math.max(1, (Number(s.qty) || 1) + d); save(); renderShopping(); } }
 export function removeShop(id) { DB.shopping = DB.shopping.filter((x) => x.id !== id); save(); renderShopping(); }
+
+// พูดเพิ่มลงลิสต์ (ไมค์ของแท็บลิสต์)
+export function shopVoice() {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) { alert("เบราว์เซอร์นี้ไม่รองรับเสียง (ลอง Chrome)"); return; }
+  const rec = new SR(); rec.lang = "th-TH"; rec.interimResults = false;
+  aiBusy("🎤 กำลังฟัง...");
+  rec.onresult = async (e) => {
+    const text = e.results[0][0].transcript;
+    aiBusy("✨ กำลังแปล...");
+    let names = [];
+    try {
+      if (hasKey()) {
+        try { const out = await chatJSON(VOICE_ADD_SYSTEM, voiceAddUser(text), "voice"); names = Array.isArray(out) ? out : (out.items || []); }
+        catch (err) { names = [text]; }
+      } else names = [text];
+      const cleaned = [...new Set(names.flatMap(cleanVoiceNames))];
+      cleaned.forEach((n) => addToShopping(n, "manual"));
+      renderShopping();
+      if (cleaned.length) toast(`ใส่ลิสต์ ${cleaned.length} อย่าง`);
+    } finally { aiDone(); }
+  };
+  rec.onerror = () => aiDone();
+  rec.onend = () => aiDone();
+  rec.start();
+}
 
 export function autoSuggest() {
   const have = availableNames();

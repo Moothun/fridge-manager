@@ -6,6 +6,7 @@ import { estimateExpiry } from "./expiry.js";
 import { defaultStore } from "./intake.js";
 import { addToShopping, renderShopping } from "./shopping.js";
 import { hasKey, chatJSON } from "./ai.js";
+import { VOICE_CMD_SYSTEM, voiceCmdUser } from "./prompts.js";
 import { aiBusy, aiDone } from "./toast.js";
 import { renderAll } from "./app.js";
 
@@ -33,9 +34,7 @@ export async function handleTranscript(text) {
   if (hasKey()) {
     aiBusy("✨ กำลังแปลคำสั่ง...");
     try {
-      intent = await chatJSON(
-        "แปลงคำสั่งภาษาไทยเป็น JSON action สำหรับแอปจัดการตู้เย็น ตอบ JSON เท่านั้น",
-        `คำสั่ง: "${text}". คืน {"action":"add|deduct|edit|shopping|query","item":ชื่อของ,"amount":ตัวเลข,"level":"full|half|low"}`);
+      intent = await chatJSON(VOICE_CMD_SYSTEM, voiceCmdUser(text));
     } catch (e) { intent = ruleParse(text); }
     finally { aiDone(); }
   } else intent = ruleParse(text);

@@ -50,3 +50,15 @@ export async function visionJSON(system, prompt, imageDataUrl, task = "ocr") {
   if (j == null) throw new Error("ai-parse");
   return j;
 }
+
+// อ่านหลายภาพในคำขอเดียว → คืน array — task: ocr
+export async function visionJSONMulti(system, prompt, imageDataUrls, task = "ocr") {
+  const content = [{ type: "text", text: prompt }, ...imageDataUrls.map((u) => ({ type: "image_url", image_url: { url: u } }))];
+  const text = await call(modelFor(task), [
+    { role: "system", content: system },
+    { role: "user", content },
+  ]);
+  const j = extractJSON(text);
+  if (j == null) throw new Error("ai-parse");
+  return j;
+}
